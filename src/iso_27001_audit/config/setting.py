@@ -46,6 +46,10 @@ class SettingsProvider:
         verify_aud = self._read_bool("JWT_VERIFY_AUD", False)
         expected_audience = self._read_optional_string("JWT_EXPECTED_AUDIENCE", "iso-audit-api")
         keycloak_client_id = self._read_optional_string("KEYCLOAK_CLIENT_ID", "iso-audit-api")
+        keycloak_client_secret = self._read_optional_string("KEYCLOAK_CLIENT_SECRET", "")
+
+        keycloak_token_url = self._read_required_string("KEYCLOAK_TOKEN_URL")
+        keycloak_logout_url = self._read_required_string("KEYCLOAK_LOGOUT_URL")
 
         tenant_groups_claim = self._read_optional_string("TENANT_GROUPS_CLAIM", "groups")
         tenant_group_prefix = self._read_optional_string("TENANT_GROUP_PREFIX", "/org-")
@@ -70,6 +74,9 @@ class SettingsProvider:
             "verify_aud": verify_aud,
             "expected_audience": expected_audience,
             "keycloak_client_id": keycloak_client_id,
+            "keycloak_client_secret": keycloak_client_secret,
+            "keycloak_token_url": keycloak_token_url,
+            "keycloak_logout_url": keycloak_logout_url,
             "tenant_groups_claim": tenant_groups_claim,
             "tenant_group_prefix": tenant_group_prefix,
             "db_host": db_host,
