@@ -658,3 +658,28 @@ async def secure_audits(
         "is_system": principal.is_system,
     }
 ```
+پس login flow حرفه‌ای‌تر چه شکلی می‌شود؟
+حالت فعلی ساده
+```python
+Client → Backend → Keycloak → Token → Client
+```
+حالت پخته‌تر
+```python
+Client → Backend → Keycloak validates credentials
+       → Backend validates returned identity
+       → Backend checks/provisions local user in DB
+       → Backend returns success/token/session
+```
+یعنی بعد از login باید چه چک‌هایی بزنی؟
+
+اگر بخواهی professional باشی، بعد از اینکه Keycloak گفت login ok:
+
+باید بررسی کنی:
+آیا این user در DB خودم وجود دارد؟
+آیا active است؟
+آیا عضو tenant درست است؟
+آیا blocked نیست؟
+آیا onboarding کامل شده؟
+آیا role mapping با policy من سازگار است؟
+
+vaghti user haro doros kardam in ghesmato ok mikonam vase alan kafie 
