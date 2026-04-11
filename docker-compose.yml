@@ -5,8 +5,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: iso_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       POSTGRES_DB: iso_audit
-      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "5433:5432"
     volumes:
@@ -16,7 +16,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks: [iso-audit-net]
+    networks:
+      - iso-audit-net
 
   keycloak-db:
     container_name: iso-audit-keycloak-db
@@ -33,7 +34,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    networks: [iso-audit-net]
+    networks:
+      - iso-audit-net
 
   keycloak:
     container_name: iso-audit-keycloak
@@ -59,16 +61,14 @@ services:
     command: ["start-dev", "--import-realm"]
     volumes:
       - ./keycloak/realm/realm_dev.json:/opt/keycloak/data/import/realm_dev.json:ro
-
-    # ✅ healthcheck بدون curl
     healthcheck:
       test: ["CMD-SHELL", "bash -lc ': </dev/tcp/127.0.0.1/8080'"]
       interval: 10s
       timeout: 5s
       retries: 30
       start_period: 60s
-
-    networks: [iso-audit-net]
+    networks:
+      - iso-audit-net
 
   iso-audit-backend:
     container_name: iso-audit-backend
@@ -85,18 +85,24 @@ services:
       - "8003:8003"
     environment:
       APP_ENV: dev
+
       DB_HOST: iso-audit-db
-      DB_PORT: 5432
+      DB_PORT: "5432"
       DB_NAME: iso_audit
       DB_USER: iso_user
-      DB_PASSWORD: ""
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
 
       KEYCLOAK_ISSUER: "http://keycloak:8080/realms/iso-audit"
       KEYCLOAK_JWKS_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/certs"
+      KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/token"
+      KEYCLOAK_LOGOUT_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/logout"
+
       JWT_VERIFY_AUD: "false"
       JWT_EXPECTED_AUDIENCE: "iso-audit-api"
 
       KEYCLOAK_CLIENT_ID: "iso-audit-api"
+      KEYCLOAK_CLIENT_SECRET: ""
+
       TENANT_GROUPS_CLAIM: "groups"
       TENANT_GROUP_PREFIX: "/org-"
 
@@ -114,13 +120,14 @@ services:
     image: curlimages/curl:8.10.1
     restart: unless-stopped
     command: ["sleep", "infinity"]
-    networks: [iso-audit-net]
+    networks:
+      - iso-audit-net
 
   tests:
+    container_name: iso-audit-tests
     build:
       context: .
       dockerfile: Dockerfile_tests
-    container_name: iso-audit-tests
     depends_on:
       iso-audit-backend:
         condition: service_started
@@ -128,6 +135,7 @@ services:
         condition: service_started
     environment:
       BACKEND_BASE: "http://iso-audit-backend:8003"
+
       KEYCLOAK_BASE: "http://keycloak:8080"
       KEYCLOAK_REALM: "iso-audit"
       KEYCLOAK_CLIENT_ID: "iso-audit-api"
@@ -139,7 +147,8 @@ services:
 
       TENANT_CLAIM_NAME: "org_id"
       KEYCLOAK_CLIENT_ID_FOR_ROLES: "iso-audit-api"
-    networks: [iso-audit-net]
+    networks:
+      - iso-audit-net
 
 volumes:
   iso_audit_pgdata:
