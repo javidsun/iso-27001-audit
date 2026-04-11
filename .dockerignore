@@ -1,0 +1,50 @@
+# Python
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Test / cache
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Git
+.git
+.gitignore
+
+# OS / editor
+.DS_Store
+.idea
+.vscode
+
+# Logs
+logs
+*.log
+
+# Build artifacts
+build
+dist
+*.egg-info
+
+# Local env / secrets
+.env
+.env.*
+
+# Docker leftovers
+docker-data
+tmp
+temp
+
+# Documentation / generated files
+*.pdf
+*.docx
+*.pptx
+
+# If not needed inside backend image
+# Uncomment if you do NOT want tests copied in backend image
+# tests
