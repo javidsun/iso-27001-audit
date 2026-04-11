@@ -15,10 +15,10 @@
 
 ## example di utility of loger 
 ```python
-from iso_27001_audit.logger.audit import AuditLogger
+from iso_27001_audit.logger.logger_wrapper import LoggerWrapper
 
-audit_log = AuditLogger(__name__)
-audit_log.audit_event(action="USER_LOGIN", subject="user_id:123", details={"ip": "1.2.3.4"})
+app_log = (__name__)
+app_log.audit_event(action="USER_LOGIN", subject="user_id:123", details={"ip": "1.2.3.4"})
 ```
 # uso auth middleware
 
