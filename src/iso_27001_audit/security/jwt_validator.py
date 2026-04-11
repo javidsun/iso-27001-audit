@@ -1,25 +1,31 @@
-from typing import Any, Dict, Optional
+from typing import Any
 
 from fastapi import HTTPException, Request
-from jose import jwt
-from jose.exceptions import ExpiredSignatureError, JWTError
+import jwt
+from jwt import ExpiredSignatureError, InvalidTokenError
+from jwt.algorithms import RSAAlgorithm
 
-from iso_27001_audit.security.jwks import JWKSCache
+from iso_27001_audit.security.jwks import JwksProvider
 
 
-class JWTValidator:
+class JwtValidationError(Exception):
+    pass
+
+
+class JwtValidator:
     def __init__(
         self,
         issuer: str,
-        jwks_url: str,
-        verify_aud: bool,
-        expected_audience: str,
-        ttl_seconds: int = 300,
+        client_id: str,
+        jwks_provider: JwksProvider,
+        verify_aud: bool = False,
+        leeway_seconds: int = 30,
     ) -> None:
-        self.issuer = issuer.rstrip("/")
-        self.verify_aud = verify_aud
-        self.expected_audience = expected_audience
-        self.jwks_cache = JWKSCache(jwks_url=jwks_url, ttl_seconds=ttl_seconds)
+        self._issuer = issuer.rstrip("/")
+        self._client_id = client_id
+        self._jwks_provider = jwks_provider
+        self._verify_aud = verify_aud
+        self._leeway_seconds = leeway_seconds
 
     @staticmethod
     def _extract_bearer_token(request: Request) -> str:
@@ -36,41 +42,65 @@ class JWTValidator:
 
         return token
 
-    async def verify(self, request: Request) -> Dict[str, Any]:
+    async def validate_access_token(self, token: str) -> dict[str, Any]:
+        try:
+            unverified_header = jwt.get_unverified_header(token)
+        except InvalidTokenError as exc:
+            raise JwtValidationError("Invalid JWT header") from exc
+
+        kid = unverified_header.get("kid")
+        if not isinstance(kid, str) or not kid:
+            raise JwtValidationError("JWT header missing kid")
+
+        jwks = await self._jwks_provider.get()
+        public_key = self._resolve_public_key(jwks, kid)
+
+        try:
+            claims = jwt.decode(
+                token,
+                key=public_key,
+                algorithms=["RS256"],
+                issuer=self._issuer,
+                audience=self._client_id if self._verify_aud else None,
+                options={"verify_aud": self._verify_aud},
+                leeway=self._leeway_seconds,
+            )
+        except ExpiredSignatureError as exc:
+            raise JwtValidationError("Token expired") from exc
+        except InvalidTokenError as exc:
+            raise JwtValidationError("Token validation failed") from exc
+
+        if not self._verify_aud:
+            aud = claims.get("aud")
+            azp = claims.get("azp")
+            if aud not in (None, self._client_id) and azp != self._client_id:
+                raise JwtValidationError("Token audience mismatch")
+
+        return claims
+
+    async def verify(self, request: Request) -> dict[str, Any]:
         token = self._extract_bearer_token(request)
 
         try:
-            header = jwt.get_unverified_header(token)
-            kid = header.get("kid")
-            if not isinstance(kid, str) or not kid:
-                raise HTTPException(status_code=401, detail="Invalid token header (kid missing)")
+            payload = await self.validate_access_token(token)
+        except JwtValidationError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
 
-            jwks = await self.jwks_cache.get()
-            keys = jwks.get("keys")
-            if not isinstance(keys, list):
-                raise HTTPException(status_code=401, detail="Invalid JWKS format")
+        request.state.user = payload
+        return payload
 
-            key: Optional[Dict[str, Any]] = next(
-                (k for k in keys if isinstance(k, dict) and k.get("kid") == kid),
-                None,
-            )
-            if key is None:
-                raise HTTPException(status_code=401, detail="Signing key not found (kid mismatch)")
+    @staticmethod
+    def _resolve_public_key(jwks: dict[str, Any], kid: str) -> Any:
+        keys = jwks.get("keys", [])
+        if not isinstance(keys, list):
+            raise JwtValidationError("Invalid JWKS format")
 
-            options = {"verify_aud": self.verify_aud}
-            payload = jwt.decode(
-                token=token,
-                key=key,
-                algorithms=["RS256"],
-                issuer=self.issuer,
-                audience=self.expected_audience if self.verify_aud else None,
-                options=options,
-            )
+        for key in keys:
+            if isinstance(key, dict) and key.get("kid") == kid:
+                return RSAAlgorithm.from_jwk(key)
 
-            request.state.user = payload
-            return payload
+        raise JwtValidationError("Signing key not found (kid mismatch)")
 
-        except ExpiredSignatureError:
-            raise HTTPException(status_code=401, detail="Token expired")
-        except JWTError:
-            raise HTTPException(status_code=401, detail="Token validation failed")
+
+# backward compatibility with old imports
+JWTValidator = JwtValidator
