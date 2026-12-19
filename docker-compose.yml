@@ -1,148 +1,160 @@
 services:
-  # ==========================================================
-  # PostgreSQL Database (ISO AUDIT)
-  # ==========================================================
   iso-audit-db:
     container_name: iso-audit-db
     image: postgres:16-alpine
     restart: unless-stopped
-
     environment:
       POSTGRES_USER: iso_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
       POSTGRES_DB: iso_audit
-      POSTGRES_HOST_AUTH_METHOD: trust
-
     ports:
       - "5433:5432"
-
     volumes:
       - iso_audit_pgdata:/var/lib/postgresql/data
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U iso_user -d iso_audit -h 127.0.0.1 -p 5432"]
       interval: 5s
       timeout: 3s
       retries: 20
-
     networks:
       - iso-audit-net
 
-  # ==========================================================
-  # FastAPI Backend
-  # ==========================================================
-  iso-audit-backend:
-    container_name: iso-audit-backend
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    depends_on:
-      iso-audit-db:
-        condition: service_healthy
-
-    ports:
-      - "8003:8003"
-
-    environment:
-      APP_ENV: dev
-      DB_HOST: iso-audit-db
-      DB_PORT: 5432
-      DB_NAME: iso_audit
-      DB_USER: iso_user
-
-    restart: unless-stopped
-
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8003/api/v1/health >/dev/null || exit 1"]
-      interval: 100s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
-
-    networks:
-      - iso-audit-net
-
-  # ==========================================================
-  # Keycloak DB (SEPARATO)
-  # ==========================================================
   keycloak-db:
     container_name: iso-audit-keycloak-db
     image: postgres:16-alpine
     restart: unless-stopped
-
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: admin_audit
       POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
-
     volumes:
       - keycloak_pgdata:/var/lib/postgresql/data
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U admin_audit -d keycloak -h 127.0.0.1 -p 5432"]
       interval: 5s
       timeout: 3s
       retries: 20
-
     networks:
       - iso-audit-net
 
-  # ==========================================================
-  # Keycloak
-  # ==========================================================
   keycloak:
     container_name: iso-audit-keycloak
     image: quay.io/keycloak/keycloak:26.5.2
     restart: unless-stopped
-
     depends_on:
       keycloak-db:
         condition: service_healthy
-
     ports:
       - "127.0.0.1:9000:8080"
-
     environment:
-      # Admin console credentials (bootstrap)
       KC_BOOTSTRAP_ADMIN_USERNAME: admin_audit
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_PASSWORD:?Set KEYCLOAK_PASSWORD}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
 
-      # DB connection
       KC_DB: postgres
       KC_DB_URL_HOST: keycloak-db
       KC_DB_URL_DATABASE: keycloak
       KC_DB_USERNAME: admin_audit
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD}
 
-      # Health endpoints
       KC_HEALTH_ENABLED: "true"
-
-      # Logging
-      KC_LOG: "console,file"
-      KC_LOG_FILE: "/opt/keycloak/data/log/keycloak.log"
-
-    # Import realm from /opt/keycloak/data/import (volume)
+      KC_LOG: "console"
     command: ["start-dev", "--import-realm"]
-
     volumes:
-      - keycloak_logs:/opt/keycloak/data/log
-      - keycloak_import:/opt/keycloak/data/import
-
+      - ./keycloak/realm/realm_dev.json:/opt/keycloak/data/import/realm_dev.json:ro
     healthcheck:
-      test: ["CMD-SHELL", "(echo > /dev/tcp/127.0.0.1/8080) >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "bash -lc ': </dev/tcp/127.0.0.1/8080'"]
       interval: 10s
       timeout: 5s
       retries: 30
-      start_period: 30s
+      start_period: 60s
+    networks:
+      - iso-audit-net
 
+  iso-audit-backend:
+    container_name: iso-audit-backend
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      iso-audit-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "8003:8003"
+    environment:
+      APP_ENV: dev
+
+      DB_HOST: iso-audit-db
+      DB_PORT: "5432"
+      DB_NAME: iso_audit
+      DB_USER: iso_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+
+      KEYCLOAK_ISSUER: "http://keycloak:8080/realms/iso-audit"
+      KEYCLOAK_JWKS_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/certs"
+      KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/token"
+      KEYCLOAK_LOGOUT_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/logout"
+
+      LOG_JSON: "${LOG_JSON:-0}"
+      JWT_VERIFY_AUD: "false"
+      JWT_EXPECTED_AUDIENCE: "iso-audit-api"
+
+      KEYCLOAK_CLIENT_ID: "iso-audit-api"
+      KEYCLOAK_CLIENT_SECRET: ""
+
+      TENANT_GROUPS_CLAIM: "groups"
+      TENANT_GROUP_PREFIX: "/org-"
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8003/api/v1/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - iso-audit-net
+
+  toolbox:
+    container_name: iso-audit-toolbox
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    command: ["sleep", "infinity"]
+    networks:
+      - iso-audit-net
+
+  tests:
+    container_name: iso-audit-tests
+    build:
+      context: .
+      dockerfile: Dockerfile_tests
+    depends_on:
+      iso-audit-backend:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    environment:
+      BACKEND_BASE: "http://iso-audit-backend:8003"
+
+      KEYCLOAK_BASE: "http://keycloak:8080"
+      KEYCLOAK_REALM: "iso-audit"
+      KEYCLOAK_CLIENT_ID: "iso-audit-api"
+      KEYCLOAK_USERNAME: "javid"
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_PASSWORD:?Set KEYCLOAK_PASSWORD}
+
+      KEYCLOAK_ADMIN_USER: "admin_audit"
+      KEYCLOAK_ADMIN_PASS: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
+
+      TENANT_CLAIM_NAME: "org_id"
+      KEYCLOAK_CLIENT_ID_FOR_ROLES: "iso-audit-api"
     networks:
       - iso-audit-net
 
 volumes:
   iso_audit_pgdata:
   keycloak_pgdata:
-  keycloak_logs:
-  keycloak_import:
 
 networks:
   iso-audit-net:
