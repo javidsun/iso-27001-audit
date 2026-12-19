@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 import pytest
 
 from ._auth_helpers import (
@@ -62,7 +64,7 @@ def test_editor_user_gets_tenant_from_group_claim() -> None:
     group_id = ensure_group(admin, "org-aurora")
 
     username = unique_name("editor")
-    password = "${TEST_USER_PASSWORD}"
+    password = secrets.token_urlsafe(24) + "Aa1!"
 
     user_id = create_user(admin, username, password)
     join_group(admin, user_id, group_id)
@@ -106,7 +108,7 @@ def test_viewer_without_tenant_group_is_forbidden_on_secure_me() -> None:
     ensure_client_role(admin, client_id_uuid, "viewer")
 
     username = unique_name("viewer")
-    password = "${TEST_USER_PASSWORD}"
+    password = secrets.token_urlsafe(24) + "Aa1!"
 
     user_id = create_user(admin, username, password)
     assign_client_role(admin, client_id_uuid, user_id, "viewer")
@@ -125,7 +127,7 @@ def test_viewer_without_tenant_group_is_forbidden_on_secure_audits() -> None:
     ensure_client_role(admin, client_id_uuid, "viewer")
 
     username = unique_name("viewer_audits")
-    password = "${TEST_USER_PASSWORD}"
+    password = secrets.token_urlsafe(24) + "Aa1!"
 
     user_id = create_user(admin, username, password)
     assign_client_role(admin, client_id_uuid, user_id, "viewer")

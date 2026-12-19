@@ -35,7 +35,7 @@ def _wait_http_ok(url: str, timeout_seconds: int = 60) -> None:
 def test_auth_login_returns_access_and_refresh_tokens() -> None:
     backend_base = _env("BACKEND_BASE", "http://iso-audit-backend:8003")
     username = _env("KEYCLOAK_USERNAME", "javid")
-    password = _env("KEYCLOAK_PASSWORD", "${KEYCLOAK_PASSWORD}")
+    password = _env("KEYCLOAK_PASSWORD", "")
 
     _wait_http_ok(f"{backend_base}/api/v1/health", timeout_seconds=60)
 
@@ -63,7 +63,7 @@ def test_auth_login_returns_access_and_refresh_tokens() -> None:
 def test_auth_refresh_returns_new_tokens() -> None:
     backend_base = _env("BACKEND_BASE", "http://iso-audit-backend:8003")
     username = _env("KEYCLOAK_USERNAME", "javid")
-    password = _env("KEYCLOAK_PASSWORD", "${KEYCLOAK_PASSWORD}")
+    password = _env("KEYCLOAK_PASSWORD", "")
 
     _wait_http_ok(f"{backend_base}/api/v1/health", timeout_seconds=60)
 
@@ -105,7 +105,7 @@ def test_auth_refresh_returns_new_tokens() -> None:
 def test_auth_logout_returns_204() -> None:
     backend_base = _env("BACKEND_BASE", "http://iso-audit-backend:8003")
     username = _env("KEYCLOAK_USERNAME", "javid")
-    password = _env("KEYCLOAK_PASSWORD", "${KEYCLOAK_PASSWORD}")
+    password = _env("KEYCLOAK_PASSWORD", "")
 
     _wait_http_ok(f"{backend_base}/api/v1/health", timeout_seconds=60)
 

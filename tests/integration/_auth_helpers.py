@@ -22,7 +22,7 @@ KEYCLOAK_BASE = env_required("KEYCLOAK_BASE")
 REALM = env_required("KEYCLOAK_REALM")
 CLIENT_ID = env_required("KEYCLOAK_CLIENT_ID")
 ADMIN_USER = env_required("KEYCLOAK_ADMIN_USER", "admin_audit")
-ADMIN_PASS = env_required("KEYCLOAK_ADMIN_PASS", "${KEYCLOAK_ADMIN_PASSWORD}")
+ADMIN_PASS = env_required("KEYCLOAK_ADMIN_PASS")
 
 
 def http_client() -> httpx.Client:

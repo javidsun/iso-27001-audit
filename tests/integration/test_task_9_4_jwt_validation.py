@@ -14,7 +14,7 @@ import httpx
 
 def test_task_9_4_secure_ping_returns_200_with_valid_token() -> None:
     realm_username = env_required("KEYCLOAK_USERNAME", "javid")
-    realm_password = env_required("KEYCLOAK_PASSWORD", "${KEYCLOAK_PASSWORD}")
+    realm_password = env_required("KEYCLOAK_PASSWORD")
 
     wait_http_ok(f"{BACKEND_BASE}/api/v1/health", timeout_seconds=60)
 

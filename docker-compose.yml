@@ -48,6 +48,7 @@ services:
       - "127.0.0.1:9000:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin_audit
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_PASSWORD:?Set KEYCLOAK_PASSWORD}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD}
 
       KC_DB: postgres
@@ -97,6 +98,7 @@ services:
       KEYCLOAK_TOKEN_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/token"
       KEYCLOAK_LOGOUT_URL: "http://keycloak:8080/realms/iso-audit/protocol/openid-connect/logout"
 
+      LOG_JSON: "${LOG_JSON:-0}"
       JWT_VERIFY_AUD: "false"
       JWT_EXPECTED_AUDIENCE: "iso-audit-api"
 
