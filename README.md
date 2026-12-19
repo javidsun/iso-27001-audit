@@ -1,5 +1,8 @@
 # Project
 
+**Author** · [Javid Shamsi](https://github.com/javidsun)
+
+
 ## Requirements
 - Docker
 - Docker Compose
@@ -20,3 +23,7 @@ from iso_27001_audit.logger.audit import AuditLogger
 audit_log = AuditLogger(__name__)
 audit_log.audit_event(action="USER_LOGIN", subject="user_id:123", details={"ip": "1.2.3.4"})
 ```
+
+## Copyright
+
+Copyright © 2026 [Javid Shamsi](https://github.com/javidsun). All rights reserved.
