@@ -1,5 +1,8 @@
 # Project
 
+**Author** · [Javid Shamsi](https://github.com/javidsun)
+
+
 ## Requirements
 - Docker
 - Docker Compose
@@ -76,3 +79,7 @@ app.include_router(v1_router, prefix="/api/v1")
 ```bash
    docker exec -it iso-audit-db psql -U iso_user -d iso_audit           
 ```
+
+## Copyright
+
+Copyright © 2026 [Javid Shamsi](https://github.com/javidsun). All rights reserved.
